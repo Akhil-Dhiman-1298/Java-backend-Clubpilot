@@ -193,6 +193,8 @@ public class DatabaseManager{
         }
     }
 
+    
+
     public static void updateUserRole(String username, String newRole){
         String sql="UPDATE users_jdbc SET role=? WHERE username=?";
         try(Connection conn=getConnection(); 
@@ -345,6 +347,29 @@ public class DatabaseManager{
             System.out.println("DB Error: " + ex.getMessage());
         }
     }
+
+    public static boolean registerUser(String username, String password, String displayName, String email, String role){
+    String sql="INSERT INTO users_jdbc (username, password, display_name, email, role) VALUES (?, ?, ?, ?, ?)";
+    try(Connection conn=getConnection();
+        PreparedStatement pstmt=conn.prepareStatement(sql)){
+        pstmt.setString(1, username);
+        pstmt.setString(2, password);
+        pstmt.setString(3, displayName);
+        pstmt.setString(4, email);
+        pstmt.setString(5, role);
+        pstmt.executeUpdate();
+        return true;
+    }
+    catch(SQLException ex){
+        if(ex.getErrorCode()==1062){
+            System.out.println("Could not create account: username already exists.");
+        }
+        else{
+            System.out.println("Could not create account: " + ex.getMessage());
+        }
+        return false;
+    }
+}
 }
 
 
