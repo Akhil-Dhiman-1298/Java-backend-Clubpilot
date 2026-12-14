@@ -98,7 +98,7 @@ public class CentralBackend{
                 System.out.println("1. Show all\n2. Create\n3. Mark completed\n4. Change status\n5. Delete");
                 System.out.println("6. Approve attendance\n7. Reject attendance\n8. Filter by status\n9. Filter by category");
                 System.out.println("10. Popular\n11. Sort by ID\n12. Sort by title\n13. Process participation queue");
-                System.out.println("14. Check User Attendance\n15. Search events by keyword\n16. Top rated events\n17. Edit event\n18. Back to Main Menu");
+                System.out.println("14. Check User Attendance\n15. Search events by keyword\n16. Top rated events\n17. Edit event\n18. Cancel event\n19. Back to Main Menu");
             } 
             else{
                 System.out.println("1. Show all\n2. Participate\n3. Cancel participation\n4. Request attendance");
@@ -126,7 +126,8 @@ public class CentralBackend{
                     case "15": searchEventsByKeyword(); break;
                     case "16": topRatedEvents(); break;
                     case "17": editEvent(); break;
-                    case "18": return;
+                    case "18": cancelEvent(); break;
+                    case "19": return;
                     default: System.out.println("Invalid choice");
                 }
             } 
@@ -276,6 +277,36 @@ public class CentralBackend{
         }
         catch(NumberFormatException ex){
             System.out.println("Invalid input: expected a number.");
+        }
+    }
+
+    static void cancelEvent(){
+        try{
+            System.out.print("Enter Event ID: ");
+            Event e=find(Integer.parseInt(sc.nextLine().trim()));
+            e.checkAndAutoUpdateStatus();
+            if(e.getStatus()==EventStatus.CANCELLED){
+                System.out.println("Cannot cancel: this event is already cancelled.");
+                return;
+            }
+            if(e.getStatus()==EventStatus.COMPLETED){
+                System.out.println("Cannot cancel: this event is already completed.");
+                return;
+            }
+            System.out.print("Cancel \"" + e.getTitle() + "\"? (yes/no): ");
+            if(!sc.nextLine().trim().equalsIgnoreCase("yes")){
+                System.out.println("Cancellation aborted.");
+                return;
+            }
+            e.setStatus(EventStatus.CANCELLED);
+            DatabaseManager.saveEvent(e);
+            System.out.println("Event cancelled. Joined users: " + e.joined);
+        }
+        catch(EventNotFound ex){
+            System.out.println(ex.getMessage());
+        }
+        catch(NumberFormatException ex){
+            System.out.println("Invalid input: Event ID must be a number.");
         }
     }
 
