@@ -1,5 +1,6 @@
 import java.util.*;
 public class CentralBackend{
+
     static class InvalidInputException extends Exception{
         public InvalidInputException(String msg){ 
             super(msg); 
@@ -91,11 +92,13 @@ public class CentralBackend{
             if(manager){
                 System.out.println("1. Show all\n2. Create\n3. Mark completed\n4. Change status\n5. Delete");
                 System.out.println("6. Approve attendance\n7. Reject attendance\n8. Filter by status\n9. Filter by category");
-                System.out.println("10. Popular\n11. Sort by ID\n12. Sort by title\n13. Process participation queue\n14. Back to Main Menu");
+                System.out.println("10. Popular\n11. Sort by ID\n12. Sort by title\n13. Process participation queue");
+                System.out.println("14. Check User Attendance\n15. Search events by keyword\n16. Top rated events\n17. Back to Main Menu");
             } 
             else{
                 System.out.println("1. Show all\n2. Participate\n3. Cancel participation\n4. Request attendance");
-                System.out.println("5. Filter by status\n6. Filter by category\n7. Popular\n8. Sort by title\n9. Back to Main Menu");
+                System.out.println("5. Filter by status\n6. Filter by category\n7. Popular\n8. Sort by title");
+                System.out.println("9. Search events by keyword\n10. Give feedback\n11. Back to Main Menu");
             }
             System.out.print("Choice: ");
             String c=sc.nextLine().trim();
@@ -114,7 +117,10 @@ public class CentralBackend{
                     case "11": sorteventsByTheirId(); break;
                     case "12": sortByTitle(); break;
                     case "13": processParticipationQueue(); break;
-                    case "14": return;
+                    case "14": checkUserAttendance(); break;
+                    case "15": searchEventsByKeyword(); break;
+                    case "16": topRatedEvents(); break;
+                    case "17": return;
                     default: System.out.println("Invalid choice");
                 }
             } 
@@ -128,7 +134,9 @@ public class CentralBackend{
                     case "6": filterByCategory(); break;
                     case "7": popular(); break;
                     case "8": sortByTitle(); break;
-                    case "9": return;
+                    case "9": searchEventsByKeyword(); break;
+                    case "10": giveFeedback(); break;
+                    case "11": return;
                     default: System.out.println("Invalid choice");
                 }
             }
@@ -138,6 +146,7 @@ public class CentralBackend{
     static void showAll(){
         System.out.println("\n--- All Events(" + events.size() + ") ---");
         for(Event e:events){
+            e.checkAndAutoUpdateStatus();
             if(isManager()){
                 e.show();
             }
@@ -374,6 +383,129 @@ public class CentralBackend{
         }
     }
 
+    static void checkUserAttendance() {
+
+        System.out.print("Enter Event ID: ");
+        String idInput = sc.nextLine().trim();
+
+        int eventId;
+        try {
+            eventId = Integer.parseInt(idInput);
+        } catch (NumberFormatException ex) {
+            System.out.println("Invalid Event ID.");
+            return;
+        }
+
+        if (!eventsByTheirId.containsKey(eventId)) {
+            System.out.println("Event not found.");
+            return;
+        }
+
+        System.out.print("Enter Username: ");
+        String username = sc.nextLine().trim();
+
+        if (username.isEmpty()) {
+            System.out.println("Username cannot be blank.");
+            return;
+        }
+
+        DatabaseManager.getAttendanceStatus(eventId, username);
+    }
+
+    static void searchEventsByKeyword() {
+        System.out.print("Enter keyword: ");
+        String keyword = sc.nextLine().trim().toLowerCase();
+
+        if (keyword.isEmpty()) {
+            System.out.println("Keyword cannot be blank.");
+            return;
+        }
+
+        System.out.println("\n--- Search Results ---");
+        boolean found = false;
+        for (Event e : events) {
+            if (e.getTitle().toLowerCase().contains(keyword)) {
+                if (isManager()) e.show(); else e.showForUser();
+                found = true;
+            }
+        }
+
+        if (!found) {
+            System.out.println("No events found with keyword: " + keyword);
+        }
+    }
+
+    static void topRatedEvents() {
+        System.out.println("\n===== TOP RATED EVENTS =====");
+
+        events = DatabaseManager.loadEvents();
+
+        List<Pair<Event, Double>> list = new ArrayList<>();
+
+        for (Event e : events) {
+            if (e.getRatingCount() > 0) {
+                list.add(new Pair<>(e, e.getAverageRating()));
+            }
+        }
+
+        if (list.isEmpty()) {
+            System.out.println("No ratings yet.");
+            return;
+        }
+
+        list.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+
+        int rank = 1;
+        for (Pair<Event, Double> p : list) {
+            System.out.printf("%d. %-30s - %.1f/5 (from %d users)%n",
+                rank, p.getKey().getTitle(), p.getValue(), p.getKey().getRatingCount());
+            rank++;
+            if (rank > 10) break;
+        }
+    }
+
+    static void giveFeedback() {
+        try {
+            System.out.print("Enter Event ID: ");
+            int id = Integer.parseInt(sc.nextLine().trim());
+            Event e = find(id);
+
+            if (e.getStatus() != EventStatus.COMPLETED) {
+                System.out.println("Feedback only allowed for completed events.");
+                return;
+            }
+
+            if (!e.attended.contains(ClubPilotApp.currentUser)) {
+                System.out.println("You can only rate events you attended.");
+                return;
+            }
+
+            if (e.ratings.containsKey(ClubPilotApp.currentUser)) {
+                System.out.println("You already rated this event. Current: " + e.ratings.get(ClubPilotApp.currentUser) + "/5");
+                return;
+            }
+
+            System.out.print("Rating (1-5): ");
+            int r = Integer.parseInt(sc.nextLine().trim());
+
+            if (r < 1 || r > 5) {
+                System.out.println("Rating must be 1-5.");
+                return;
+            }
+
+            if (e.addRating(ClubPilotApp.currentUser, r)) {
+                DatabaseManager.saveFeedback(id, ClubPilotApp.currentUser, r);
+                System.out.println("Feedback submitted. Thanks!");
+            } else {
+                System.out.println("Failed to submit.");
+            }
+        } catch (EventNotFound ex) {
+            System.out.println(ex.getMessage());
+        } catch (NumberFormatException ex) {
+            System.out.println("Invalid input.");
+        }
+    }
+
     static void filterByStatus(){
         System.out.print("Enter Status: ");
         try{
@@ -412,14 +544,16 @@ public class CentralBackend{
         System.out.println("\n--- Events sorted by ID ---");
         List<Event> copy=new ArrayList<>(events);
         Collections.sort(copy);
-        for(Event e : copy) System.out.println("  [" + e.getId() + "] " + e.getTitle());
+        for(Event e : copy) 
+        System.out.println("  [" + e.getId() + "] " + e.getTitle());
     }
 
     static void sortByTitle(){
         System.out.println("\n--- Events sorted by title ---");
         List<Event> copy=new ArrayList<>(events);
         copy.sort(new SortByTitle());
-        for(Event e : copy) System.out.println("  " + e.getTitle());
+        for(Event e : copy) 
+        System.out.println("  " + e.getTitle());
     }
 
     static void processParticipationQueue(){
@@ -431,7 +565,7 @@ public class CentralBackend{
         System.out.println("\n--- Processing Participation Queue ---");
         List<String> requests=new ArrayList<>();
         int pending=participationQueue.size();
-        for(int i=0; i < pending; i++){
+        for(int i=0;i<pending;i++){
             requests.add(participationQueue.consume());
         }
 
@@ -473,7 +607,6 @@ public class CentralBackend{
         
         for(Event e : events) DatabaseManager.saveEvent(e);
         System.out.println("\nProcessed " + count + " participation(s). ALL DONE.");
-        participationQueue.reset();
     }
 }
 
