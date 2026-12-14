@@ -5,7 +5,6 @@ public class DatabaseManager{
     private static final String URL="jdbc:mysql://localhost:3306/clubpilot-jdbc";
     private static final String USER="root";
     private static final String PASS="akhilsql2006";
-
     static{
         try{ 
             Class.forName("com.mysql.cj.jdbc.Driver"); 
@@ -59,6 +58,7 @@ public class DatabaseManager{
         }
 
         loadAttendanceData(loaded);
+        loadFeedbackData(loaded);
         return loaded;
     }
 
@@ -109,6 +109,10 @@ public class DatabaseManager{
                 p3.setInt(1, id); 
                 p3.executeUpdate();
             }
+            try(PreparedStatement p4=conn.prepareStatement("DELETE FROM feedback_jdbc WHERE event_id=?")){
+                p4.setInt(1, id); 
+                p4.executeUpdate();
+            }
         } 
         catch(SQLException ex){ 
             System.out.println("DB Delete Error: " + ex.getMessage()); 
@@ -117,8 +121,8 @@ public class DatabaseManager{
 
     public static void saveTask(Task t){
         String sql="REPLACE INTO tasks_jdbc (task_id, title, description, priority, status, deadline, assigned_to, assigned_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-        
-        try(Connection conn=getConnection(); PreparedStatement pstmt=conn.prepareStatement(sql)){
+        try(Connection conn=getConnection(); 
+            PreparedStatement pstmt=conn.prepareStatement(sql)){
             pstmt.setInt(1, t.getTaskId()); 
             pstmt.setString(2, t.getTitle()); 
             pstmt.setString(3, t.getDescription());
@@ -136,7 +140,6 @@ public class DatabaseManager{
 
     public static void deleteTask(int taskId){
         String sql="DELETE FROM tasks_jdbc WHERE task_id=?";
-        
         try(Connection conn=getConnection(); PreparedStatement pstmt=conn.prepareStatement(sql)){
             pstmt.setInt(1, taskId); 
             pstmt.executeUpdate();
@@ -149,8 +152,9 @@ public class DatabaseManager{
     public static List<Task> loadTasks(){
         List<Task> loaded=new ArrayList<>();
         String sql="SELECT * FROM tasks_jdbc";
-        
-        try(Connection conn=getConnection(); Statement stmt=conn.createStatement(); ResultSet rs=stmt.executeQuery(sql)){
+        try(Connection conn=getConnection(); 
+            Statement stmt=conn.createStatement();
+            ResultSet rs=stmt.executeQuery(sql)){
             while(rs.next()){
                 loaded.add(new Task(rs.getInt("task_id"), rs.getString("title"), rs.getString("description"), Priority.valueOf(rs.getString("priority")), TaskStatus.valueOf(rs.getString("status")), rs.getString("deadline"), rs.getString("assigned_to"), rs.getString("assigned_by")));
             }
@@ -227,7 +231,7 @@ public class DatabaseManager{
 
     public static void saveAttendance(int eventId, String username, String status){
         String sql="REPLACE INTO attendance_jdbc (event_id, username, status) VALUES (?, ?, ?)";
-        try(Connection conn=getConnection(); 
+        try(Connection conn=getConnection();
             PreparedStatement pstmt=conn.prepareStatement(sql)){
             pstmt.setInt(1, eventId);
             pstmt.setString(2, username);
@@ -261,7 +265,6 @@ public class DatabaseManager{
                 int eventId=rs.getInt("event_id");
                 String username=rs.getString("username");
                 String status=rs.getString("status");
-
                 for(Event e : loadedEvents){
                     if(e.getId() == eventId){
                         if(status.equals("PENDING")){
@@ -282,4 +285,66 @@ public class DatabaseManager{
             System.out.println("DB Attendance Load Error: " + ex.getMessage()); 
         }
     }
+
+    public static void saveFeedback(int eventId, String username, int rating) {
+        String sql = "REPLACE INTO feedback_jdbc (event_id, username, rating) VALUES (?, ?, ?)";
+        try (Connection conn = getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, eventId);
+            pstmt.setString(2, username);
+            pstmt.setInt(3, rating);
+            pstmt.executeUpdate();
+        } catch (SQLException ex) {
+            System.out.println("DB Feedback Save Error: " + ex.getMessage());
+        }
+    }
+
+    public static void loadFeedbackData(List<Event> loadedEvents) {
+        String sql = "SELECT * FROM feedback_jdbc";
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+            while (rs.next()) {
+                int eventId = rs.getInt("event_id");
+                String username = rs.getString("username");
+                int rating = rs.getInt("rating");
+                for (Event e : loadedEvents) {
+                    if (e.getId() == eventId) {
+                        e.ratings.put(username, rating);
+                        break;
+                    }
+                }
+            }
+        } catch (SQLException ex) {
+            System.out.println("DB Feedback Load Error: " + ex.getMessage());
+        }
+    }
+
+    public static void getAttendanceStatus(int eventId, String username) {
+        String sql = "SELECT e.title, a.status FROM attendance_jdbc a JOIN event_jdbc e ON a.event_id = e.id WHERE a.event_id = ? AND a.username = ?";
+        try (Connection conn = getConnection(); 
+            PreparedStatement pstmt = conn.prepareStatement(sql)) {
+            pstmt.setInt(1, eventId);
+            pstmt.setString(2, username);
+
+            try (ResultSet rs = pstmt.executeQuery()) {
+                if (rs.next()) {
+                    String title = rs.getString("title");
+                    String status = rs.getString("status");
+                    System.out.println("\n--- Attendance Status ---");
+                    System.out.println("Event    : " + title);
+                    System.out.println("User     : " + username);
+                    System.out.println("Status   : " + status);
+                    System.out.println("-------------------------");
+                } else {
+                    System.out.println("\nNo attendance record found for user '" + username + "' in this event.");
+                }
+            }
+        } 
+        catch (SQLException ex) {
+            System.out.println("DB Error: " + ex.getMessage());
+        }
+    }
 }
+
+
