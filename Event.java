@@ -45,6 +45,9 @@ abstract class Event implements Comparable<Event> {
     public void setTitle(String title) { this.title = title; }
     public void setStatus(EventStatus status) { this.status = status; }
     public void setCapacity(int capacity) { this.capacity = capacity; }
+    public void setDate(String date) { this.date = date; }
+    public void setStartTime(String startTime) { this.startTime = startTime; }
+    public void setEndTime(String endTime) { this.endTime = endTime; }
 
     boolean join(String user) {
         lock.lock();
