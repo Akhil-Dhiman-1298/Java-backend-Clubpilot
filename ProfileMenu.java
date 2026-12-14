@@ -1,5 +1,4 @@
 import java.util.Scanner;
-
 public class ProfileMenu{
 
     public static void show(Scanner sc){
@@ -8,10 +7,12 @@ public class ProfileMenu{
             return;
         } 
         String u=ClubPilotApp.currentUser;
+
         while(true){
             String name=ClubPilotApp.displayNames.getOrDefault(u, u);
             String email=ClubPilotApp.emails.getOrDefault(u, "");
             String role=ClubPilotApp.getRole(u);
+
             System.out.println("\n===== MY PROFILE =====");
             System.out.println("Username : " + u);
             System.out.println("Name     : " + name);
@@ -21,14 +22,21 @@ public class ProfileMenu{
             System.out.println("1. Edit display name");
             System.out.println("2. Edit email");
             System.out.println("3. Change password");
-            System.out.println("4. My events");
-            System.out.println("5. My tasks");
-            System.out.println("6. Profile completion");
-            System.out.println("7. My activity summary");
-            System.out.println("8. My upcoming events");
-            System.out.println("9. My pending tasks");
-            System.out.println("10. Delete my account");
-            System.out.println("11. Back");
+            
+            if(!ClubPilotApp.isManager()){
+                System.out.println("4. My events");
+                System.out.println("5. My tasks");
+                System.out.println("6. Profile completion");
+                System.out.println("7. My activity summary");
+                System.out.println("8. My upcoming events");
+                System.out.println("9. My pending tasks");
+                System.out.println("10. Delete my account");
+                System.out.println("11. Back");
+            }
+            else{
+                System.out.println("4. Back");
+            }
+            
             System.out.print("Choice: ");
             String choice=sc.nextLine().trim();
 
@@ -40,8 +48,7 @@ public class ProfileMenu{
                 }
                 else{
                     ClubPilotApp.displayNames.put(u, n);
-                    DatabaseManager.saveUser(u, ClubPilotApp.users.get(u),
-                        n, ClubPilotApp.emails.getOrDefault(u, ""), ClubPilotApp.getRole(u));
+                    DatabaseManager.saveUser(u, ClubPilotApp.users.get(u), n, ClubPilotApp.emails.getOrDefault(u, ""), ClubPilotApp.getRole(u));
                     System.out.println("Updated.");
                 }
             }
@@ -53,42 +60,51 @@ public class ProfileMenu{
                 }
                 else{
                     ClubPilotApp.emails.put(u, e);
-                    DatabaseManager.saveUser(u, ClubPilotApp.users.get(u),
-                        ClubPilotApp.displayNames.getOrDefault(u, u), e, ClubPilotApp.getRole(u));
+                    DatabaseManager.saveUser(u, ClubPilotApp.users.get(u), ClubPilotApp.displayNames.getOrDefault(u, u), e, ClubPilotApp.getRole(u));
                     System.out.println("Updated.");
                 }
             }
             else if(choice.equals("3")){
                 changePassword(sc, u);
             }
-            else if(choice.equals("4")){
-                showMyEvents(u);
-            }
-            else if(choice.equals("5")){
-                showMyTasks(u);
-            }
-            else if(choice.equals("6")){
-                showProfileCompletion(u);
-            }
-            else if(choice.equals("7")){
-                showMyActivitySummary(u);
-            }
-            else if(choice.equals("8")){
-                showMyUpcomingEvents(u);
-            }
-            else if(choice.equals("9")){
-                showMyPendingTasks(u);
-            }
-            else if(choice.equals("10")){
-                if(deleteMyAccount(sc, u)){
+            else if(!ClubPilotApp.isManager()){
+                if(choice.equals("4")){
+                    showMyEvents(u);
+                }
+                else if(choice.equals("5")){
+                    showMyTasks(u);
+                }
+                else if(choice.equals("6")){
+                    showProfileCompletion(u);
+                }
+                else if(choice.equals("7")){
+                    showMyActivitySummary(u);
+                }
+                else if(choice.equals("8")){
+                    showMyUpcomingEvents(u);
+                }
+                else if(choice.equals("9")){
+                    showMyPendingTasks(u);
+                }
+                else if(choice.equals("10")){
+                    if(deleteMyAccount(sc, u)){
+                        return;
+                    }
+                }
+                else if(choice.equals("11")){
                     return;
                 }
-            }
-            else if(choice.equals("11")){
-                return;
+                else{
+                    System.out.println("Invalid choice.");
+                }
             }
             else{
-                System.out.println("Invalid choice.");
+                if(choice.equals("4")){
+                    return;
+                }
+                else{
+                    System.out.println("Invalid choice.");
+                }
             }
         }
     }
@@ -123,41 +139,25 @@ public class ProfileMenu{
         }
         
         ClubPilotApp.users.put(u, p1);
-        DatabaseManager.saveUser(u, p1,
-            ClubPilotApp.displayNames.getOrDefault(u, u),
-            ClubPilotApp.emails.getOrDefault(u, ""),
-            ClubPilotApp.getRole(u));
+        DatabaseManager.saveUser(u, p1, ClubPilotApp.displayNames.getOrDefault(u, u), ClubPilotApp.emails.getOrDefault(u, ""), ClubPilotApp.getRole(u));
         System.out.println("Password changed.");
     }
 
     private static void showMyEvents(String u){
         System.out.println("\n--- My Events ---");
         CentralBackend.events = DatabaseManager.loadEvents();
-        boolean isManager=ClubPilotApp.isManager();
-        if(isManager){
-            System.out.println("Managed Events(All Events):");
-            boolean any=false;
-            for(Event e : CentralBackend.events){
+        System.out.println("Joined:");
+        boolean any=false;
+        for(Event e:CentralBackend.events){
+            if(e.joined.contains(u)){
                 System.out.println("  [" + e.getId() + "] " + e.getTitle() + " (" + e.getStatus() + ") on " + e.getDate());
                 any=true;
             }
-            if(!any){
-                System.out.println("  (none)");
-            }
         }
-        else{
-            System.out.println("Joined:");
-            boolean any=false;
-            for(Event e:CentralBackend.events){
-                if(e.joined.contains(u)){
-                    System.out.println("  [" + e.getId() + "] " + e.getTitle() + " (" + e.getStatus() + ") on " + e.getDate());
-                    any=true;
-                }
-            }
-            if(!any){
-                System.out.println("  (none)");
-            }
+        if(!any){
+            System.out.println("  (none)");
         }
+        
         System.out.println("Attended(approved):");
         boolean anyAtt=false;
         for(Event e : CentralBackend.events){
