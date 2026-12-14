@@ -67,7 +67,12 @@ public class CentralBackend{
     }
 
     static boolean hasCollision(String date,String startTime,String endTime){
+        return hasCollision(date, startTime, endTime, -1);
+    }
+
+    static boolean hasCollision(String date,String startTime,String endTime,int ignoreId){
         for(Event e:events){
+            if(e.getId()==ignoreId) continue;
             if(e.getDate().equals(date)){
                 if(startTime.compareTo(e.getEndTime()) < 0 && endTime.compareTo(e.getStartTime()) > 0){
                     return true;
@@ -93,7 +98,7 @@ public class CentralBackend{
                 System.out.println("1. Show all\n2. Create\n3. Mark completed\n4. Change status\n5. Delete");
                 System.out.println("6. Approve attendance\n7. Reject attendance\n8. Filter by status\n9. Filter by category");
                 System.out.println("10. Popular\n11. Sort by ID\n12. Sort by title\n13. Process participation queue");
-                System.out.println("14. Check User Attendance\n15. Search events by keyword\n16. Top rated events\n17. Back to Main Menu");
+                System.out.println("14. Check User Attendance\n15. Search events by keyword\n16. Top rated events\n17. Edit event\n18. Back to Main Menu");
             } 
             else{
                 System.out.println("1. Show all\n2. Participate\n3. Cancel participation\n4. Request attendance");
@@ -120,7 +125,8 @@ public class CentralBackend{
                     case "14": checkUserAttendance(); break;
                     case "15": searchEventsByKeyword(); break;
                     case "16": topRatedEvents(); break;
-                    case "17": return;
+                    case "17": editEvent(); break;
+                    case "18": return;
                     default: System.out.println("Invalid choice");
                 }
             } 
@@ -201,6 +207,75 @@ public class CentralBackend{
         } 
         catch(NumberFormatException ex){
             System.out.println("Invalid input: Capacity must be a number.");
+        }
+    }
+
+    // Press Enter at any prompt to keep the current value.
+    static void editEvent(){
+        try{
+            System.out.print("Enter Event ID: ");
+            Event e=find(Integer.parseInt(sc.nextLine().trim()));
+            e.checkAndAutoUpdateStatus();
+            if(e.getStatus()==EventStatus.ONGOING){
+                System.out.println("Cannot edit: this event is ongoing (it has already started).");
+                return;
+            }
+            if(e.getStatus()==EventStatus.COMPLETED){
+                System.out.println("Cannot edit: this event is already completed.");
+                return;
+            }
+            if(e.getStatus()==EventStatus.CANCELLED){
+                System.out.println("Cannot edit: this event has been cancelled.");
+                return;
+            }
+            System.out.println("Editing: " + e.getTitle() + " (press Enter to keep current value)");
+
+            System.out.print("Title [" + e.getTitle() + "]: ");
+            String t=sc.nextLine().trim();
+            if(t.isEmpty()) t=e.getTitle();
+
+            System.out.print("Date [" + e.getDate() + "]: ");
+            String d=sc.nextLine().trim();
+            if(d.isEmpty()) d=e.getDate();
+
+            System.out.print("Start time [" + e.getStartTime() + "]: ");
+            String start=sc.nextLine().trim();
+            if(start.isEmpty()) start=e.getStartTime();
+
+            System.out.print("End time [" + e.getEndTime() + "]: ");
+            String end=sc.nextLine().trim();
+            if(end.isEmpty()) end=e.getEndTime();
+
+            if(start.compareTo(end) >= 0){
+                throw new InvalidInputException("End time must be after start time");
+            }
+            if(hasCollision(d, start, end, e.getId())){
+                throw new InvalidInputException("Collision detected! Another event is scheduled at this time.");
+            }
+
+            System.out.print("Capacity [" + e.getCapacity() + "]: ");
+            String capStr=sc.nextLine().trim();
+            int cap=capStr.isEmpty() ? e.getCapacity() : Integer.parseInt(capStr);
+            if(cap < e.getParticipants()){
+                throw new InvalidInputException("Capacity cannot be less than current participants (" + e.getParticipants() + ")");
+            }
+
+            e.setTitle(t);
+            e.setDate(d);
+            e.setStartTime(start);
+            e.setEndTime(end);
+            e.setCapacity(cap);
+            DatabaseManager.saveEvent(e);
+            System.out.println("Event updated successfully.");
+        }
+        catch(EventNotFound ex){
+            System.out.println(ex.getMessage());
+        }
+        catch(InvalidInputException ex){
+            System.out.println("Invalid input: " + ex.getMessage());
+        }
+        catch(NumberFormatException ex){
+            System.out.println("Invalid input: expected a number.");
         }
     }
 
