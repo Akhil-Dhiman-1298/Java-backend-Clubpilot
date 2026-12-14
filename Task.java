@@ -1,7 +1,4 @@
-package model;
-
 public class Task {
-
     private int taskId;
     private String title;
     private String description;
@@ -10,12 +7,9 @@ public class Task {
     private String deadline;
     private String assignedTo;
     private String assignedBy;
-
-    public Task(int taskId, String title, String description,
-                Priority priority, TaskStatus status,
+    public Task(int taskId, String title, String description,Priority priority, TaskStatus status,
                 String deadline, String assignedTo,
                 String assignedBy) {
-
         this.taskId = taskId;
         this.title = title;
         this.description = description;
@@ -36,21 +30,11 @@ public class Task {
     public String getAssignedBy() { return assignedBy; }
 
     public void setTitle(String title) { this.title = title; }
-    public void setDescription(String description) {
-        this.description = description;
-    }
-    public void setPriority(Priority priority) {
-        this.priority = priority;
-    }
-    public void setStatus(TaskStatus status) {
-        this.status = status;
-    }
-    public void setDeadline(String deadline) {
-        this.deadline = deadline;
-    }
-    public void setAssignedTo(String assignedTo) {
-        this.assignedTo = assignedTo;
-    }
+    public void setDescription(String description) { this.description = description; }
+    public void setPriority(Priority priority) { this.priority = priority; }
+    public void setStatus(TaskStatus status) { this.status = status; }
+    public void setDeadline(String deadline) { this.deadline = deadline; }
+    public void setAssignedTo(String assignedTo) { this.assignedTo = assignedTo; }
 
     public void displayTask() {
         System.out.println("\n------------------------------");
